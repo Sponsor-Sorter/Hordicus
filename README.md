@@ -1,3 +1,19 @@
+# Hordicus — current public playtest
+
+**Latest: 2.0.58 — Complete HD Playtest**
+
+[Download setup](https://github.com/Sponsor-Sorter/Hordicus/releases/download/v2.0.58/Hordicus-2.0.58-Setup.zip) · [Release notes](https://github.com/Sponsor-Sorter/Hordicus/releases/tag/v2.0.58) · [Online Beta](https://github.com/Sponsor-Sorter/Hordicus/releases/tag/v2.0.58-online-beta)
+
+Extract the small setup ZIP and run **Install.cmd**. Setup downloads and verifies the complete game into a new folder; allow at least 15 GB free. Older in-game updaters cannot install this larger online-enabled package.
+
+Normal/stable players run **Hordicus.exe**. Existing Online Beta players run **Hordicus Online Beta.exe** to keep their separate progression. Both support solo and 2–4-player co-op; all friends must use 2.0.58. Previous installations and releases remain available.
+
+This is a playtest. See the release notes for changes,checks,save locations and known test limits.
+
+---
+
+## Earlier project information
+
 # Hordicus
 
 **Hordicus** is a native Windows x64 dark-fantasy horde-survival game currently in public playtesting.

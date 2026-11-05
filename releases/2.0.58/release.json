@@ -1,0 +1,40 @@
+{
+  "version": "2.0.58",
+  "archive": {
+    "name": "Hordicus-2.0.58-Windows.zip",
+    "bytes": 2840904681,
+    "sha256": "ea620c6261f465beea8f7cbdffca17ef8e306c9104d62e6dec7d2505c3ea8c1a"
+  },
+  "parts": [
+    {
+      "name": "Hordicus-2.0.58-Windows.zip.001",
+      "bytes": 1000000000,
+      "sha256": "452477405bf8e4a3541316eba187b8e3f4d93ddfc80bc3ef9d645b6fb1778e6a"
+    },
+    {
+      "name": "Hordicus-2.0.58-Windows.zip.002",
+      "bytes": 1000000000,
+      "sha256": "40d07afec54204279a02e4f18b005108c5bb36edf2aa72f77c85859288951431"
+    },
+    {
+      "name": "Hordicus-2.0.58-Windows.zip.003",
+      "bytes": 840904681,
+      "sha256": "9c722efb11d3341297cd23a8e1c0858b95aa285cdbc2c649200c1b620b6ce141"
+    }
+  ],
+  "runtime_files": 2324,
+  "runtime_bytes": 7786637611,
+  "runtime_only": true,
+  "source_code_included": false,
+  "development_tools": false,
+  "profiles": {
+    "Hordicus.exe": "Hordicus",
+    "Hordicus Online Beta.exe": "Hordicus Online Beta"
+  },
+  "profile_format": 16,
+  "map_format": 4,
+  "install_mode": "new side-by-side installation",
+  "automatic_legacy_update_supported": false,
+  "full_manual_playthrough_verified": false,
+  "external_WAN_verified": false
+}
