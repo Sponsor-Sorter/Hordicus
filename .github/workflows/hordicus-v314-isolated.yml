@@ -1,43 +1,96 @@
-name: Hordicus v3.1.4 notification mock
+name: Hordicus v3.1.4 isolated ordered notification
 on:
   push:
     branches: [discord-v314-ordered-notify]
-    paths: [.github/workflows/hordicus-v314-isolated.yml]
+    paths: [.github/discord-v314-send.json]
 permissions:
-  contents: read
+  contents: write
+  actions: read
 concurrency:
   group: hordicus-v314-notify
   cancel-in-progress: false
 jobs:
-  mock:
+  notify:
     if: github.repository == 'Sponsor-Sorter/Hordicus' && github.ref == 'refs/heads/discord-v314-ordered-notify' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
-      - name: Mock ordered posts without credentials
+      - name: Verify and post with durable guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_DOWNLOADS_WEBHOOK: ${{ secrets.DISCORD_DOWNLOADS_WEBHOOK }}
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         shell: python
         run: |
-          import json, urllib.request
-          REPO='Sponsor-Sorter/Hordicus'
-          TAG='v3.1.4'
-          RELEASE='https://github.com/'+REPO+'/releases/tag/'+TAG
-          INSTALL='https://github.com/'+REPO+'/releases/download/'+TAG+'/Hordicus-Setup.exe'
-          d='**Hordicus v3.1.4 — Inventory and Survivor Jobs | 3D Unreal Windows Playtest**\n'+RELEASE+'\nDownload Hordicus-Setup.exe: '+INSTALL+'\nRun Setup and choose a new game folder with at least 16 GB free. Setup downloads and verifies the complete game. Start Hordicus.exe and keep installed folders together. Close older games before using Setup’s import option for compatible Unreal progress/settings; originals are kept. Preserve UserData when backing up or moving. Close the game before updates.\nIncludes inventory tabs, three weapon slots, gem-fragment combining, daily survivor services, gathering and town improvements. Everyone needs v3.1.4 for co-op, maximum five including host; no host migration. This is a prerelease. See the exact release page for full instructions and testing limits.'
-          g='@everyone **The latest 3D Hordicus Unreal Windows playtest is here!**\n**v3.1.4 — Inventory and Survivor Jobs** brings inventory tabs, three weapon slots, gem-fragment combining and daily survivor service requests.\nDownload and install instructions: {downloads}\nRelease: '+RELEASE
-          calls=[]
-          def fake_post(channel,body,mentions):
-            calls.append(channel)
-            assert len(body)<=2000
-            assert mentions == ([] if channel=='1552836731919798414' else ['everyone'])
-            return {'id':'12345' if len(calls)==1 else '12346','channel_id':channel,'content':body,'mention_everyone':bool(mentions)}
-          x=fake_post('1552836731919798414',d,[])
-          assert x['content']==d and not x['mention_everyone']
-          link='https://discord.com/channels/1552823658060324974/'+x['channel_id']+'/'+x['id']
-          y=fake_post('1552836762575835177',g.replace('{downloads}',link),['everyone'])
-          assert y['mention_everyone'] and link in y['content'] and RELEASE in y['content']
-          assert calls==['1552836731919798414','1552836762575835177']
-          with urllib.request.urlopen('https://api.github.com/repos/'+REPO+'/releases/tags/'+TAG,timeout=20) as response: r=json.load(response)
-          assert r['id']==468744771 and r['tag_name']==TAG and r['draft'] is False and r['prerelease'] is True
-          a=[x for x in r['assets'] if x['name']=='Hordicus-Setup.exe']
-          assert len(a)==1 and a[0]['id']==830783540 and a[0]['size']==98304 and a[0]['digest']=='sha256:b76897e22867b3f89707845237a34a41846aa898f51e6334ac4b72e43328ae53'
-          print('MOCK PASSED: ordered posts, exact channels, mention rules, message limits and published installer metadata. No Discord request or secret used.')
+          import json,os,re,sys,urllib.request,urllib.error,base64
+          REPO='Sponsor-Sorter/Hordicus';BRANCH='discord-v314-ordered-notify';TAG='v3.1.4';GUILD='1552823658060324974';D='1552836731919798414';G='1552836762575835177'
+          API='https://api.github.com/repos/'+REPO
+          def req(url,method='GET',body=None,gh=False):
+           h={'Content-Type':'application/json','User-Agent':'Hordicus-Notifier'}
+           if gh:h['Authorization']='Bearer '+os.environ['GH_TOKEN'];h['Accept']='application/vnd.github+json'
+           try:
+            with urllib.request.urlopen(urllib.request.Request(url,data=None if body is None else json.dumps(body).encode(),headers=h,method=method),timeout=20) as r:
+             b=r.read(2000000);return json.loads(b) if b else {}
+           except urllib.error.HTTPError as e:raise RuntimeError('HTTP '+str(e.code)+' during '+method+'; stop, no automatic retry') from None
+           except Exception:raise RuntimeError(method+' outcome uncertain; stop and inspect receipts, no automatic retry') from None
+          def check(ok,msg):
+           if not ok:raise RuntimeError(msg)
+          def main():
+           check(os.environ['GITHUB_REF']=='refs/heads/'+BRANCH and os.environ['GITHUB_RUN_ATTEMPT']=='1','Exact branch and first attempt only')
+           mock=req(API+'/actions/runs/47287174514',gh=True)
+           check(mock['conclusion']=='success' and mock['head_sha']=='6dd42f40202d3d0b0153cd08e470a0538440c2fe','Pinned mock not successful')
+           marker=req(API+'/contents/.github/discord-v314-send.json?ref='+BRANCH,gh=True)
+           check(base64.b64decode(marker['content']).decode().strip()=='{"release_id":468744771,"tag":"v3.1.4","owner_confirmed_unposted":true}','Exact approved marker required')
+           release=req(API+'/releases/468744771',gh=True)
+           check(release['tag_name']==TAG and release['draft'] is False and release['prerelease'] is True and bool(release['published_at']),'Release mismatch')
+           a=[a for a in release['assets'] if a['name']=='Hordicus-Setup.exe']
+           check(len(a)==1 and a[0]['id']==830783540 and a[0]['size']==98304 and a[0]['state']=='uploaded' and a[0]['digest']=='sha256:b76897e22867b3f89707845237a34a41846aa898f51e6334ac4b72e43328ae53','Installer mismatch')
+           history=req(API+'/actions/runs?per_page=100',gh=True)
+           check(not any(r['id']!=int(os.environ['GITHUB_RUN_ID']) and r['status']!='completed' for r in history['workflow_runs']),'Other repository job active; stop before guard')
+           hooks={}
+           for label,key,ch in [('downloads','DISCORD_DOWNLOADS_WEBHOOK',D),('general','DISCORD_RELEASE_WEBHOOK',G)]:
+            url=os.environ.get(key,'')
+            check(bool(re.fullmatch(r'https://discord\.com/api(?:/v10)?/webhooks/\d+/[A-Za-z0-9_-]+',url)),'Official webhook required')
+            meta=req(url)
+            check(meta.get('guild_id')==GUILD and meta.get('channel_id')==ch and meta.get('type')==1,'Wrong webhook destination')
+            hooks[label]=(url,meta['id'])
+           check(hooks['downloads'][1]!=hooks['general'][1],'Distinct webhooks required')
+           releaseurl='https://github.com/'+REPO+'/releases/tag/'+TAG
+           d='**Hordicus v3.1.4 — Inventory and Survivor Jobs | 3D Unreal Windows Playtest**\n'+releaseurl+'\n\n**Install:** download **Hordicus-Setup.exe** from this exact release and run it. Choose a new game folder with **at least 16 GB free**. Setup downloads and verifies the complete game. Start **Hordicus.exe** and keep the installation folders together.\n\nClose older games before using Setup’s import option for compatible Unreal progress/settings; originals are kept. Preserve **UserData** when backing up or moving the game. Close the game before updates. The launcher offers updates, Repair files and Previous version. Source downloads and individual content blobs are not the installer.\n\n**Included:** Gear, Weapons, Gems and Quest Items tabs; three weapon slots; five matching gem fragments combine at the daytime town imbuer; daily survivor service requests, gathering, quest clues and town improvements. Internal build **104**.\n\n**Co-op:** everyone needs **v3.1.4**, maximum five including host. Share party codes privately. Friends can join while a seat is free; no host migration. Separate-PC internet joining still needs player testing.\n\nThis is a prerelease. See the release page for full instructions and validation limits. Report version, character, location, resolution, party size and reproduction steps.'
+           check(len(d)<=2000,'Message too long')
+           # Atomic create-only durable guard. A second run fails here before any Discord POST.
+           guard=req(API+'/git/refs','POST',{'ref':'refs/tags/discord-notify-v3.1.4-attempt','sha':os.environ['GITHUB_SHA']},True)
+           print('Durable one-attempt guard created; never delete to retry blindly.',flush=True)
+           receipts={'release_id':468744771,'tag':TAG,'run_id':os.environ['GITHUB_RUN_ID'],'state':'attempt_started'}
+           receiptsha=None
+           def persist():
+            nonlocal receiptsha
+            payload={'message':'Record v3.1.4 notification receipt','branch':BRANCH,'content':base64.b64encode(json.dumps(receipts,indent=2).encode()).decode()}
+            if receiptsha:payload['sha']=receiptsha
+            r=req(API+'/contents/.github/discord-receipts/v3.1.4.json','PUT',payload,True)
+            receiptsha=r['content']['sha']
+           def post(label,ch,content,ping):
+            url,hid=hooks[label]
+            result=req(url+'?wait=true','POST',{'username':'Hordicus Announcer','content':content,'allowed_mentions':{'parse':['everyone'] if ping else []}})
+            check(result.get('channel_id')==ch and result.get('webhook_id')==hid and str(result.get('id','')).isdigit(),'POST identity uncertain; no retry')
+            mid=result['id']
+            receipts[label]={'message_id':mid,'message_url':'https://discord.com/channels/'+GUILD+'/'+ch+'/'+mid,'verified':False}
+            print(label+' POST receipt: '+json.dumps(receipts[label]),flush=True)
+            persist()
+            rb=req(url+'/messages/'+mid)
+            check(rb.get('id')==mid and rb.get('channel_id')==ch and rb.get('webhook_id')==hid and rb.get('content')==content and rb.get('mention_everyone') is ping and not rb.get('mentions') and not rb.get('mention_roles'),'Readback mismatch; no retry')
+            receipts[label]['verified']=True;receipts[label]['mention_everyone']=ping;persist()
+            print(label+' verified: '+json.dumps(receipts[label]),flush=True)
+            return receipts[label]['message_url']
+           persist()
+           link=post('downloads',D,d,False)
+           general='@everyone **The latest 3D Hordicus Unreal Windows playtest is here!**\n**v3.1.4 — Inventory and Survivor Jobs** brings inventory tabs, three weapon slots, gem-fragment combining, daily survivor service requests, gathering and town improvements.\n\nDownload **Hordicus-Setup.exe**, allow **at least 16 GB free**, and follow the installer instructions in the Downloads post. This is a Windows Unreal prerelease (internal build 104); see the exact release for testing limits.\n\n**Download + instructions:** '+link+'\n**Current release:** '+releaseurl
+           check(len(general)<=2000,'General too long')
+           post('general',G,general,True)
+           receipts['state']='complete';persist()
+           print('COMPLETE '+json.dumps(receipts),flush=True)
+          try:main()
+          except Exception as e:
+           print('STOP: '+str(e) if isinstance(e,RuntimeError) else 'STOP: validation/configuration error; no retry',flush=True)
+           sys.exit(1)
+          
