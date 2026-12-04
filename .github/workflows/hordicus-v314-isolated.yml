@@ -1,0 +1,43 @@
+name: Hordicus v3.1.4 notification mock
+on:
+  push:
+    branches: [discord-v314-ordered-notify]
+    paths: [.github/workflows/hordicus-v314-isolated.yml]
+permissions:
+  contents: read
+concurrency:
+  group: hordicus-v314-notify
+  cancel-in-progress: false
+jobs:
+  mock:
+    if: github.repository == 'Sponsor-Sorter/Hordicus' && github.ref == 'refs/heads/discord-v314-ordered-notify' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Mock ordered posts without credentials
+        shell: python
+        run: |
+          import json, urllib.request
+          REPO='Sponsor-Sorter/Hordicus'
+          TAG='v3.1.4'
+          RELEASE='https://github.com/'+REPO+'/releases/tag/'+TAG
+          INSTALL='https://github.com/'+REPO+'/releases/download/'+TAG+'/Hordicus-Setup.exe'
+          d='**Hordicus v3.1.4 — Inventory and Survivor Jobs | 3D Unreal Windows Playtest**\n'+RELEASE+'\nDownload Hordicus-Setup.exe: '+INSTALL+'\nRun Setup and choose a new game folder with at least 16 GB free. Setup downloads and verifies the complete game. Start Hordicus.exe and keep installed folders together. Close older games before using Setup’s import option for compatible Unreal progress/settings; originals are kept. Preserve UserData when backing up or moving. Close the game before updates.\nIncludes inventory tabs, three weapon slots, gem-fragment combining, daily survivor services, gathering and town improvements. Everyone needs v3.1.4 for co-op, maximum five including host; no host migration. This is a prerelease. See the exact release page for full instructions and testing limits.'
+          g='@everyone **The latest 3D Hordicus Unreal Windows playtest is here!**\n**v3.1.4 — Inventory and Survivor Jobs** brings inventory tabs, three weapon slots, gem-fragment combining and daily survivor service requests.\nDownload and install instructions: {downloads}\nRelease: '+RELEASE
+          calls=[]
+          def fake_post(channel,body,mentions):
+            calls.append(channel)
+            assert len(body)<=2000
+            assert mentions == ([] if channel=='1552836731919798414' else ['everyone'])
+            return {'id':'12345' if len(calls)==1 else '12346','channel_id':channel,'content':body,'mention_everyone':bool(mentions)}
+          x=fake_post('1552836731919798414',d,[])
+          assert x['content']==d and not x['mention_everyone']
+          link='https://discord.com/channels/1552823658060324974/'+x['channel_id']+'/'+x['id']
+          y=fake_post('1552836762575835177',g.replace('{downloads}',link),['everyone'])
+          assert y['mention_everyone'] and link in y['content'] and RELEASE in y['content']
+          assert calls==['1552836731919798414','1552836762575835177']
+          with urllib.request.urlopen('https://api.github.com/repos/'+REPO+'/releases/tags/'+TAG,timeout=20) as response: r=json.load(response)
+          assert r['id']==468744771 and r['tag_name']==TAG and r['draft'] is False and r['prerelease'] is True
+          a=[x for x in r['assets'] if x['name']=='Hordicus-Setup.exe']
+          assert len(a)==1 and a[0]['id']==830783540 and a[0]['size']==98304 and a[0]['digest']=='sha256:b76897e22867b3f89707845237a34a41846aa898f51e6334ac4b72e43328ae53'
+          print('MOCK PASSED: ordered posts, exact channels, mention rules, message limits and published installer metadata. No Discord request or secret used.')
