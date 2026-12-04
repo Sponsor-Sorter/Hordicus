@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: Sponsor-Sorter/Hordicus
-          ref: d6903eda761cd824ae83b1aa5fbf942a6f9f542f
+          ref: eae364010017b831337e82a1f0a55285764d1b04
           persist-credentials: false
           sparse-checkout: .github/scripts
       - name: Verify new edition and post ordered announcements once
