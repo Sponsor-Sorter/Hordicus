@@ -1,0 +1,29 @@
+name: Hordicus future Unreal installer announcements
+on:
+  release:
+    types: [published]
+permissions: {}
+concurrency:
+  group: hordicus-future-unreal-discord
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: github.repository == 'Sponsor-Sorter/Hordicus' && github.event.repository.private == false && github.run_attempt == 1 && github.event.release.draft == false && github.event.release.prerelease == true && startsWith(github.event.release.tag_name, 'v3.')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Load immutable fixture-tested sender, never release-tag code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Sponsor-Sorter/Hordicus
+          ref: d6903eda761cd824ae83b1aa5fbf942a6f9f542f
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Verify new edition and post ordered announcements once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_DOWNLOADS_WEBHOOK: ${{ secrets.DISCORD_DOWNLOADS_WEBHOOK }}
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+        run: python3 .github/scripts/hordicus_discord.py
