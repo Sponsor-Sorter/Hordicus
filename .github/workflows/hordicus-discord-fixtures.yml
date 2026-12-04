@@ -1,0 +1,14 @@
+name: Hordicus Discord offline fixtures
+on:
+  push:
+    branches: [discord-unreal-future-notifications]
+    paths: ['.github/scripts/**', '.github/workflows/hordicus-discord-fixtures.yml']
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/test_hordicus_discord.py
