@@ -45,6 +45,14 @@ def require(ok, message):
     if not ok:
         raise Stop(message)
 
+def offline_archives(tag, assets):
+    archives = [a for a in assets if "Offline-Installer" in (a.get("name") or "")]
+    if not archives:
+        return []
+    expected = ["Hordicus-" + tag + "-Offline-Installer-" + str(i) + "-of-4.zip" for i in range(1, 5)]
+    require(len(archives) == 4 and {a.get("name") for a in archives} == set(expected), "Complete matching 1-of-4 through 4-of-4 offline installer required")
+    return [next(a for a in archives if a["name"] == name) for name in expected]
+
 def validate_release(release, assets):
     tag = release.get("tag_name", "")
     match = re.fullmatch(r"v(3)\.(\d+)\.(\d+)", tag)
@@ -56,23 +64,34 @@ def validate_release(release, assets):
     require(release.get("html_url") == "https://github.com/" + REPO + "/releases/tag/" + tag, "Release URL mismatch")
     require(release.get("name", "").startswith("Hordicus " + tag + " - "), "Unexpected edition title")
     body = release.get("body", "")
-    require("Windows Unreal playtest" in body and "Hordicus-Setup.exe" in body and "Hordicus.exe" in body, "Unexpected edition/install format")
+    require("Windows Unreal playtest" in body and ("Hordicus-Setup.exe" in body or "Hordicus Setup.exe" in body) and "Hordicus.exe" in body, "Unexpected edition/install format")
     require(isinstance(assets, list) and 3 <= len(assets) < 100, "Incomplete or excessive assets")
     names = [a.get("name") for a in assets]
     require(len(names) == len(set(names)), "Duplicate asset names")
+    archives = offline_archives(tag, assets)
+    archive_names = {a["name"] for a in archives}
     expected = ["Hordicus-Setup.exe", "hordicus-update-v1.json", "hordicus-update-v1.sha256"]
     for name in expected:
         require(names.count(name) == 1, "Missing installer/update manifest")
     require(any(re.fullmatch(r"hordicus-blob-sha256-[0-9a-f]{64}\.bin", n or "") for n in names), "Content blobs missing")
     for asset in assets:
         name = asset.get("name", "")
-        require(name in expected or re.fullmatch(r"hordicus-blob-sha256-[0-9a-f]{64}\.bin", name), "Unexpected asset format")
+        require(name in expected or name in archive_names or name in {"SHA256SUMS.txt", "READ-ME-FIRST.txt"} or re.fullmatch(r"hordicus-blob-sha256-[0-9a-f]{64}\.bin", name), "Unexpected asset format")
         require(asset.get("state") == "uploaded" and type(asset.get("id")) is int and type(asset.get("size")) is int and asset["size"] > 0, "Incomplete asset")
         require(re.fullmatch(r"sha256:[0-9a-f]{64}", asset.get("digest", "")), "Asset digest missing")
         require(asset.get("browser_download_url") == "https://github.com/" + REPO + "/releases/download/" + tag + "/" + name, "Asset URL mismatch")
         if name.startswith("hordicus-blob-sha256-"):
             require(asset["digest"] == "sha256:" + name[21:-4], "Blob name/digest mismatch")
     return tag
+
+def downloads_message(release, assets, title):
+    archives = offline_archives(release["tag_name"], assets)
+    header = "**" + title + " | 3D Unreal Windows Playtest**\n" + release["html_url"]
+    if archives:
+        links = "\n".join(str(i) + ". " + a["browser_download_url"] for i, a in enumerate(archives, 1))
+        return header + "\n\n**Complete offline installer: download ALL FOUR ZIPs**\n" + links + "\n\nExtract **ALL four ZIPs into the same folder**, then run **Hordicus Setup.exe** beside the **Payload** folder. Keep the complete extracted set together. The first installation uses the included game files; **no game download during local setup**.\n\n**Existing players:** launch **Hordicus.exe** in your installed folder for later updates. Close the game before installing, importing saves or updating. Follow the release page for free-space requirements, save/import instructions, changes and testing limits. This is a prerelease playtest; include the version and reproduction steps with bug reports."
+    installer = next(a["browser_download_url"] for a in assets if a["name"] == "Hordicus-Setup.exe")
+    return header + "\n\n**Installer:** " + installer + "\nDownload and run **Hordicus-Setup.exe**, then follow this release page’s exact installation, free-space, save/import and update instructions. Start **Hordicus.exe** in the installed folder and keep its folders together. Close the game before installing/importing/updating. Source archives and individual content blobs are not the game installer.\n\nThis is a prerelease playtest. See the release page for changes, co-op requirements and testing limits. Please include the version and reproduction steps with bug reports."
 
 def run(event, env, get=request):
     require(env.get("GITHUB_REPOSITORY") == REPO and env.get("GITHUB_EVENT_NAME") == "release" and env.get("GITHUB_RUN_ATTEMPT") == "1", "Release first attempt only")
@@ -94,8 +113,7 @@ def run(event, env, get=request):
     require(hooks["downloads"][1] != hooks["general"][1], "Distinct hooks required")
     title = re.sub(r"[@\r\n*\[\]<>]", "", release["name"])[:150]
     releaseurl = release["html_url"]
-    installer = next(a["browser_download_url"] for a in assets if a["name"] == "Hordicus-Setup.exe")
-    downloads = "**" + title + " | 3D Unreal Windows Playtest**\n" + releaseurl + "\n\n**Installer:** " + installer + "\nDownload and run **Hordicus-Setup.exe**, then follow this release page’s exact installation, free-space, save/import and update instructions. Start **Hordicus.exe** in the installed folder and keep its folders together. Close the game before installing/importing/updating. Source archives and individual content blobs are not the game installer.\n\nThis is a prerelease playtest. See the release page for changes, co-op requirements and testing limits. Please include the version and reproduction steps with bug reports."
+    downloads = downloads_message(release, assets, title)
     require(len(downloads) <= 2000, "Downloads too long")
     # Create-only Git ref is an atomic permanent ambiguity guard, never removed automatically.
     get(API + "/git/refs", "POST", {"ref": "refs/tags/hordicus-discord-release-" + str(rid), "sha": env["GITHUB_SHA"]}, True)
