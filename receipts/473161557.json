@@ -6,6 +6,7 @@
   "downloads": {
     "message_id": "1579691969414692914",
     "message_url": "https://discord.com/channels/1552823658060324974/1552836731919798414/1579691969414692914",
-    "verified": false
+    "verified": true,
+    "mention_everyone": false
   }
 }
