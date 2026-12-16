@@ -12,6 +12,7 @@
   "general": {
     "message_id": "1582635781661524059",
     "message_url": "https://discord.com/channels/1552823658060324974/1552836762575835177/1582635781661524059",
-    "verified": false
+    "verified": true,
+    "mention_everyone": true
   }
 }
