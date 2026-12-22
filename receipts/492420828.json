@@ -2,5 +2,10 @@
   "release_id": 492420828,
   "tag": "v3.1.131",
   "run_id": "51001917913",
-  "state": "attempt_started"
+  "state": "attempt_started",
+  "downloads": {
+    "message_id": "1584837196379193415",
+    "message_url": "https://discord.com/channels/1552823658060324974/1552836731919798414/1584837196379193415",
+    "verified": false
+  }
 }
